@@ -1,36 +1,46 @@
 import { MongoClient, ServerApiVersion } from "mongodb";
 
 export const collectionNameObject = {
-    daily_total: "daily_total"
+    daily_total: "daily_total",
 };
 
-const dbConnect = async (collectionName) => {
-    const uri = process.env.MONGODB_URI;
+// ---- Environment variable reading (SAFE for Vercel builds) ----
+const uri = process.env.MONGODB_URI || "";
+const dbName = process.env.DB_NAME || "";
 
-    const client = new MongoClient(uri, {
-        serverApi: {
-            version: ServerApiVersion.v1,
-            strict: true,
-            deprecationErrors: true,
-        }
-    });
-
-    try {
-        // Connect to the client
-        await client.connect();
-
-        // Ping the database to confirm connection
-        await client.db(process.env.DB_NAME).command({ ping: 1 });
-
-        console.log("✅ MongoDB connected successfully");
-
-        // Return the requested collection
-        return client.db(process.env.DB_NAME).collection(collectionName);
-
-    } catch (error) {
-        console.error("❌ Database connection failed:", error);
-        throw new Error("Failed to connect to MongoDB");
+// Don't throw errors during build — only throw during API runtime
+export function validateEnv() {
+    if (!uri || !dbName) {
+        throw new Error("❌ Missing MONGODB_URI or DB_NAME in environment variables");
     }
-};
+}
 
-export default dbConnect;
+// ---- Global Mongo Client (prevents reconnection in dev) ----
+let cached = global._mongoCache;
+
+if (!cached) {
+    cached = global._mongoCache = { client: null, clientPromise: null };
+}
+
+export async function getCollection(collectionName) {
+    validateEnv();
+
+    if (!cached.clientPromise) {
+        const client = new MongoClient(uri, {
+            serverApi: {
+                version: ServerApiVersion.v1,
+                strict: true,
+                deprecationErrors: true,
+            },
+        });
+
+        cached.client = client;
+        cached.clientPromise = client.connect();
+    }
+
+    const client = await cached.clientPromise;
+
+    return client.db(dbName).collection(collectionName);
+}
+
+export default getCollection;

@@ -8,16 +8,20 @@ export default function Home() {
   const [item, setItem] = useState("");
   const [date, setDate] = useState("");
   const [amount, setAmount] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false); // For addEntry
+  const [fetching, setFetching] = useState(true); // For data fetch
 
   // Fetch existing entries
   const fetchEntries = async () => {
+    setFetching(true);
     try {
-      const res = await fetch("/api/data", { cache: "no-store" });
+      const res = await fetch("api/data", { cache: "no-store" });
       const result = await res.json();
       setEntries(result);
     } catch (err) {
       toast.error("Failed to fetch entries");
+    } finally {
+      setFetching(false);
     }
   };
 
@@ -32,7 +36,7 @@ export default function Home() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/data", {
+      const res = await fetch("api/data", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -64,48 +68,33 @@ export default function Home() {
 
   return (
     <div className="min-h-screen flex flex-col items-center bg-gradient-to-br from-gray-100 via-white to-gray-200 dark:from-gray-900 dark:via-gray-800 dark:to-black text-gray-900 dark:text-white p-6 md:p-10 gap-10">
-
       <Toaster position="top-center" />
 
       {/* Title */}
-     <div className="text-center">
-  <h1 className="text-4xl md:text-5xl font-extrabold text-blue-600 dark:text-blue-400 drop-shadow-lg tracking-wide">
-    Daily Total
-  </h1>
-  <p className="mt-2 text-lg md:text-xl font-medium text-gray-500 dark:text-gray-300">
-    Powered by Partho
-  </p>
-</div>
-
+      <div className="text-center">
+        <h1 className="text-4xl md:text-5xl font-extrabold text-blue-600 dark:text-blue-400 drop-shadow-lg tracking-wide">
+          Daily Total
+        </h1>
+        <p className="mt-2 text-lg md:text-xl font-medium text-gray-500 dark:text-gray-300 italic">
+          Powered by Partho (Founder of{" "}
+          <a
+            href="https://www.kinnun.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 dark:text-blue-400 underline hover:text-blue-800 dark:hover:text-blue-300 transition-colors"
+          >
+            কিনুন
+          </a>
+          )
+        </p>
+      </div>
 
       {/* Input Form */}
       <div className="w-full max-w-4xl bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8 flex flex-wrap gap-5 justify-center border border-gray-200 dark:border-gray-800">
-
-        {[
-          {
-            placeholder: "Name",
-            value: name,
-            setter: setName,
-            type: "text",
-          },
-          {
-            placeholder: "Item Purchased",
-            value: item,
-            setter: setItem,
-            type: "text",
-          },
-          {
-            placeholder: "Date",
-            value: date,
-            setter: setDate,
-            type: "date",
-          },
-          {
-            placeholder: "Amount spent",
-            value: amount,
-            setter: setAmount,
-            type: "number",
-          },
+        {[{ placeholder: "Name", value: name, setter: setName, type: "text" },
+        { placeholder: "Item Purchased", value: item, setter: setItem, type: "text" },
+        { placeholder: "Date", value: date, setter: setDate, type: "date" },
+        { placeholder: "Amount spent", value: amount, setter: setAmount, type: "number" }
         ].map((field, i) => (
           <input
             key={i}
@@ -117,7 +106,6 @@ export default function Home() {
             bg-gray-50 dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 outline-none"
           />
         ))}
-
         <button
           onClick={addEntry}
           disabled={loading}
@@ -130,8 +118,11 @@ export default function Home() {
 
       {/* Table Section */}
       <div className="w-full max-w-5xl overflow-x-auto bg-white dark:bg-gray-900 rounded-2xl shadow-xl p-6 border border-gray-200 dark:border-gray-800">
-
-        {entries.length === 0 ? (
+        {fetching ? (
+          <p className="text-center py-10 text-gray-500 dark:text-gray-400 text-lg animate-pulse">
+            Loading entries...
+          </p>
+        ) : entries.length === 0 ? (
           <p className="text-center py-10 text-gray-500 dark:text-gray-400 text-lg">
             No entries added yet ✨
           </p>
@@ -140,9 +131,9 @@ export default function Home() {
             <thead>
               <tr className="bg-blue-600 text-white">
                 <th className="border p-3 rounded-tl-xl">Name</th>
-                <th className="border p-3">Item</th>
+                <th className="border p-3">Items</th>
                 <th className="border p-3">Date</th>
-                <th className="border p-3 rounded-tr-xl">Amount ($)</th>
+                <th className="border p-3 rounded-tr-xl">Amount (₹)</th>
               </tr>
             </thead>
             <tbody>
@@ -157,7 +148,7 @@ export default function Home() {
                   <td className="border p-3">{entry.name}</td>
                   <td className="border p-3">{entry.item}</td>
                   <td className="border p-3">{entry.date}</td>
-                  <td className="border p-3 font-semibold">${entry.amount}</td>
+                  <td className="border p-3 font-semibold">₹{entry.amount}</td>
                 </tr>
               ))}
             </tbody>

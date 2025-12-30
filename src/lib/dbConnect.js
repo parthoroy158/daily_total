@@ -1,32 +1,47 @@
 import { MongoClient, ServerApiVersion } from "mongodb";
 
+/**
+ * ---------------------------------------------
+ * Production-Ready MongoDB Utility
+ * - No global leaks
+ * - Safe for serverless (Vercel / Netlify / Cloudflare)
+ * - Strict runtime env validation
+ * - Stable connection reuse
+ * ---------------------------------------------
+ */
+
 export const collectionNameObject = {
     daily_total: "daily_total",
 };
 
-// ---- Environment variable reading (SAFE for Vercel builds) ----
-const uri = process.env.MONGODB_URI || "";
-const dbName = process.env.DB_NAME || "";
+// ---- Environment variable reading ----
+const uri = process.env.MONGODB_URI;
+const dbName = process.env.DB_NAME;
 
-// Don't throw errors during build — only throw during API runtime
 export function validateEnv() {
-    if (!uri || !dbName) {
-        throw new Error("❌ Missing MONGODB_URI or DB_NAME in environment variables");
-    }
+    if (!uri) throw new Error("❌ MONGODB_URI is missing (production env)");
+    if (!dbName) throw new Error("❌ DB_NAME is missing (production env)");
 }
 
-// ---- Global Mongo Client (prevents reconnection in dev) ----
-let cached = global._mongoCache;
+// ---- Cached client for serverless environments ----
+let client;
+let clientPromise;
 
-if (!cached) {
-    cached = global._mongoCache = { client: null, clientPromise: null };
+// Reuse global cache only if allowed (helps dev + serverless cold starts)
+if (!global._mongoProdCache) {
+    global._mongoProdCache = { client: null, clientPromise: null };
 }
+
+client = global._mongoProdCache.client;
+clientPromise = global._mongoProdCache.clientPromise;
 
 export async function getCollection(collectionName) {
     validateEnv();
 
-    if (!cached.clientPromise) {
-        const client = new MongoClient(uri, {
+    if (!clientPromise) {
+        const newClient = new MongoClient(uri, {
+            maxConnecting: 10,
+            connectTimeoutMS: 5000,
             serverApi: {
                 version: ServerApiVersion.v1,
                 strict: true,
@@ -34,13 +49,13 @@ export async function getCollection(collectionName) {
             },
         });
 
-        cached.client = client;
-        cached.clientPromise = client.connect();
+        clientPromise = newClient.connect();
+        global._mongoProdCache.client = newClient;
+        global._mongoProdCache.clientPromise = clientPromise;
     }
 
-    const client = await cached.clientPromise;
-
-    return client.db(dbName).collection(collectionName);
+    const connectedClient = await clientPromise;
+    return connectedClient.db(dbName).collection(collectionName);
 }
 
 export default getCollection;

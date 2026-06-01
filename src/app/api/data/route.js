@@ -1,36 +1,71 @@
 "use server"
 import { NextResponse } from "next/server";
-import getCollection, { collectionNameObject } from "@/lib/dbConnect";
+import connectDB from "@/lib/dbConnect";
 
 export async function GET() {
   try {
-    const collection = await getCollection(collectionNameObject.daily_total);
-    const data = await collection.find({}).toArray();
+    const db = await connectDB();
 
+    const data = await db
+      .collection("test_daily")
+      .find({})
+      .toArray();
+    console.log("Fetched data:", data);
     return NextResponse.json(data);
+
   } catch (error) {
-    console.error("GET Error:", error);
-    return NextResponse.json({ error: "Failed to fetch data" }, { status: 500 });
+    console.log(error);
+
+    return NextResponse.json(
+      { error: "Database error" },
+      { status: 500 }
+    );
   }
 }
+
+
+
+const getCollection = async (collectionName) => {
+  const db = await connectDB();
+
+  return db.collection(collectionName);
+};
 
 export async function POST(request) {
   try {
     const body = await request.json();
 
-    if (!body.name || !body.item || !body.date || !body.amount) {
+    const { name, item, date, amount } = body;
+
+    // Validation
+    if (!name || !item || !date || !amount) {
       return NextResponse.json(
         { error: "Missing required fields" },
         { status: 400 }
       );
     }
 
-    const collection = await getCollection(collectionNameObject.daily_total);
-    await collection.insertOne(body);
+    const collection = await getCollection("test_daily");
 
-    return NextResponse.json({ success: true });
+    const result = await collection.insertOne({
+      name,
+      item,
+      date,
+      amount,
+      createdAt: new Date(),
+    });
+
+    return NextResponse.json({
+      success: true,
+      insertedId: result.insertedId,
+    });
+
   } catch (error) {
     console.error("POST Error:", error);
-    return NextResponse.json({ error: "Failed to save entry" }, { status: 500 });
+
+    return NextResponse.json(
+      { error: "Failed to save entry" },
+      { status: 500 }
+    );
   }
 }
